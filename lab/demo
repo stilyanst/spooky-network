@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Lab runner.
+#
+#   ./demo <attack> <action>
+#
+# Examples:
+#   ./demo arp single    # single target
+#   ./demo arp many      # multiple targets
+#   ./demo arp up        # just start the lab
+#   ./demo arp down      # tear the lab down
+#
+# Add a new attack by dropping attacks/<name>.sh that defines a `run <action>`
+# function; it then works as `./demo <name> <action>` with no change here.
+set -euo pipefail
+cd "$(dirname "$0")"
+source lib.sh
+
+attack="${1:-}"
+action="${2:-}"
+
+list_attacks() {
+  ls attacks/*.sh 2>/dev/null | xargs -n1 basename 2>/dev/null | sed 's/\.sh$//' | tr '\n' ' '
+}
+
+usage() {
+  echo "usage: ./demo <attack> <action>"
+  echo "  attacks: $(list_attacks)"
+  echo "  actions: single | many | up | down   (per attack)"
+  exit 2
+}
+
+[[ -n "$attack" && -f "attacks/${attack}.sh" ]] || usage
+
+source "attacks/${attack}.sh"
+run "$action"

@@ -1,0 +1,81 @@
+# Isolated ARP lab.
+#
+# `labnet` is a user-defined bridge with `internal: true`, so it is a real
+# layer-2 segment the containers share, but it has NO route off the host.
+# Nothing here can reach your physical LAN or the internet at runtime, which
+# is the whole point: the forged ARP traffic stays inside Docker.
+#
+# The attacker is NOT started automatically and never uses --network host.
+# Run it interactively with:
+#     docker compose run --rm attacker
+#
+# Fixed IPs (the bridge itself owns 172.30.0.1):
+#   server   172.30.0.10   # the host the attacker impersonates
+#   victim   172.30.0.20   # the host whose ARP cache we poison
+#   host-a   172.30.0.30   # filler, so discovery looks like a real net
+#   host-b   172.30.0.40   # filler
+#   attacker 172.30.0.100  # your tool
+
+services:
+  server:
+    build: ./dummy
+    container_name: lab-server
+    cap_add: [NET_ADMIN]   # lab-only: lets the host flush its own ARP cache between scenarios
+    networks:
+      labnet:
+        ipv4_address: 172.30.0.10
+    # A trivial service so the victim has a real reason to talk to this IP.
+    command: python -m http.server 80
+
+  victim:
+    build: ./dummy
+    container_name: lab-victim
+    cap_add: [NET_ADMIN]   # lab-only: lets the host flush its own ARP cache between scenarios
+    networks:
+      labnet:
+        ipv4_address: 172.30.0.20
+    command: sleep infinity
+
+  host-a:
+    build: ./dummy
+    container_name: lab-host-a
+    cap_add: [NET_ADMIN]   # lab-only: lets the host flush its own ARP cache between scenarios
+    networks:
+      labnet:
+        ipv4_address: 172.30.0.30
+    command: sleep infinity
+
+  host-b:
+    build: ./dummy
+    container_name: lab-host-b
+    cap_add: [NET_ADMIN]   # lab-only: lets the host flush its own ARP cache between scenarios
+    networks:
+      labnet:
+        ipv4_address: 172.30.0.40
+    command: sleep infinity
+
+  attacker:
+    build:
+      context: ..          # reuse the project's existing Dockerfile
+      dockerfile: Dockerfile
+    container_name: lab-attacker
+    # Raw sockets for scapy; NET_ADMIN is here for future forwarding/MITM work.
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
+    stdin_open: true
+    tty: true
+    networks:
+      labnet:
+        ipv4_address: 172.30.0.100
+    profiles:
+      - manual            # keeps it out of `up`; start it with `run`
+
+networks:
+  labnet:
+    name: labnet
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
