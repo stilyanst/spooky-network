@@ -1,6 +1,7 @@
 import logging
 import time
 import sys
+import time
 
 
 def setup_logging():
@@ -10,7 +11,7 @@ def setup_logging():
 
     logging.basicConfig(
         level=logging.INFO,
-        format="[%(levelname)-5s] [%(asctime)s.%(msecs)03d UTC] %(message)s",
+        format="[%(levelname)-5s] [%(asctime)s.%(msecs)03d UTC] %(filename)s:%(funcName)s: %(message)s",
         datefmt="%Y-%m-%d %H:%M:%S",
         stream=sys.stderr,
     )
