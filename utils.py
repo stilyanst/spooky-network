@@ -45,3 +45,8 @@ def is_valid_ip_mask(ip_mask: str) -> bool:
         return False
 
     return True
+
+
+def print_discovered_devices(devices: list[dict[str, str]]) -> None:
+    for i, device in enumerate(devices):
+        print(f"Dev {i}:\n\tIP: {device['IP']}\n\tMAC: {device['MAC']}")

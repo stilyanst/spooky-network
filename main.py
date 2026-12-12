@@ -1,7 +1,7 @@
 import logging
 import arp_poisoning
 import discover
-from utils import setup_logging
+from utils import print_discovered_devices, setup_logging
 
 TASKS = {"discover": 0, "arp_poisoning": 1}
 
@@ -20,8 +20,7 @@ if __name__ == "__main__":
             devices = discover.discover_devices()
 
             print("\nDiscovered devices:")
-            for i, device in enumerate(devices):
-                print(f"Dev {i}:\n\tIP: {device['IP']}\n\tMAC: {device['MAC']}")
+            print_discovered_devices(devices)
         case 1:
             arp_poisoning.arp_attack()
         case _:

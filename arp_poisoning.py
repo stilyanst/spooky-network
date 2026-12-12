@@ -3,6 +3,7 @@ import logging
 import time
 
 import discover
+from utils import print_discovered_devices
 
 
 def single_target_poison_arp(who_i_pretend_to_be_IP: str, my_MAC: str, victim_MAC: str):
@@ -40,34 +41,18 @@ def poison_arp(
             time.sleep(transmission_delay_s)
 
 
-# TODO: Use automatically the discovered adresses in a selection menu where the user can
-#       choose which prople to attack. It should be parsed somehow with something like
-#       comma separated input from the used for example have a menu
-#           1: IP1
-#           2: IP2
-#           3: IP3
-#       Who will you attack <slightly-spooky-and-very-evil-face>? > 1, 3
-
-
 def arp_attack():
     # TODO: Add validation cuz the users are evil ;(
+    # TODO: Make the input format helper in new lines indented with tab to look better
+    # now it is one block thta i dont like
 
     logger = logging.getLogger(__name__)
 
-    network = input(
-        "Which network should be scanned?\n"
-        "Provide an IP address with its subnet mask (CIDR notation).\n"
-        "The host portion of the IP address will be ignored.\n"
-        "Example: 192.168.178.115/24\n"
-        "> "
-    )
-
-    devices = discover.discover_devices(network)
-    for i, device in enumerate(devices):
-        print(f"Dev {i}:\n\tIP: {device['IP']}\n\tMAC: {device['MAC']}")
+    devices = discover.discover_devices()
+    print_discovered_devices(devices)
 
     target_nums_input: str = input(
-        "Which which divices to target (comma separated; no spaces;e.g. 0,3,4)?\n> "
+            "Which devices to target (comma separated; no spaces;e.g. 0,3,4)?\n> "
     )
     target_nums: list[int] = list(map(int, target_nums_input.split(",")))
 
