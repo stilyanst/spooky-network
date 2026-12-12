@@ -1,5 +1,5 @@
 import logging
-import time
+import re
 import sys
 import time
 
@@ -15,3 +15,33 @@ def setup_logging():
         datefmt="%Y-%m-%d %H:%M:%S",
         stream=sys.stderr,
     )
+
+
+def is_valid_ip_mask(ip_mask: str) -> bool:
+    """
+    Assume that ip_mask is stripped.
+    We ignore the host part of the IP.
+    """
+    pattern_ip_mask = r"(\d+)\.(\d+)\.(\d+)\.(\d+)/(\d+)"
+    matched = re.match(pattern_ip_mask, ip_mask)
+
+    if not matched:
+        return False
+
+    if len(matched[0]) != len(ip_mask):
+        return False
+
+    groups = [int(x) for x in matched.groups()]
+    if not (
+        0 <= groups[0] <= 255
+        and 0 <= groups[1] <= 255
+        and 0 <= groups[2] <= 255
+        and 0 <= groups[3] <= 255
+    ):
+        return False
+
+    # TODO: Check if this mask check is actully valid
+    if not 0 <= groups[4] <= 32:  # noqa: SIM103
+        return False
+
+    return True

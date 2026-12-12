@@ -17,16 +17,7 @@ if __name__ == "__main__":
 
     match task_id:
         case 0:
-            network = input(
-                "Which network should be scanned?\n"
-                "Provide an IP address with its subnet mask.\n"
-                "The host portion of the IP address will be ignored.\n"
-                "Example: 192.168.178.115/24\n"
-                "> "
-            )
-            logger.info(f"Discovering network {network}")
-            devices = discover.discover_devices(network)
-            logger.info("Finished network discovery")
+            devices = discover.discover_devices()
 
             print("\nDiscovered devices:")
             for i, device in enumerate(devices):
