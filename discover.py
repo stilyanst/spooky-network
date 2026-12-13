@@ -9,9 +9,9 @@ def discover_devices(network: str | None = None) -> list[dict[str, str]]:
     while not network:
         network = input(
             "Which network to scan?\n"
-            "Provide an IP address with its subnet mask.\n"
-            "The host portion of the IP address will be ignored.\n"
-            "Example: 192.168.178.115/24\n"
+            "\tProvide an IP address with its subnet mask.\n"
+            "\tThe host portion of the IP address will be ignored.\n"
+            "\tExample: 192.168.178.115/24\n"
             "> "
         )
 

@@ -52,7 +52,7 @@ def arp_attack():
     print_discovered_devices(devices)
 
     target_nums_input: str = input(
-            "Which devices to target (comma separated; no spaces;e.g. 0,3,4)?\n> "
+            "Which devices to target?\n\t(comma separated; no spaces;e.g. 0,3,4)?\n> "
     )
     target_nums: list[int] = list(map(int, target_nums_input.split(",")))
 
@@ -64,7 +64,7 @@ def arp_attack():
     who_i_pretend_to_be_IP = input("Who do you pretend to be (IP)?\n> ")
     transmission_delay = int(input("Transmission delay between rounds (s)\n> "))
     num_rounds = int(
-        input("How many rounds (-1 if you don't want to stop after x rounds):\n> ")
+        input("How many rounds?\n\t(-1 if you don't want to stop after x rounds)\n> ")
     )
 
     # Use the MAC of the interface scapy will actually transmit on not the
