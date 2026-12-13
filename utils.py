@@ -17,6 +17,32 @@ def setup_logging():
     )
 
 
+def is_valid_ip(ip: str) -> bool:
+    """
+    Assume that ip_mask is stripped.
+    """
+    pattern_ip = r"(\d+)\.(\d+)\.(\d+)\.(\d+)"
+    matched = re.match(pattern_ip, ip)
+
+    if not matched:
+        return False
+
+    if len(matched[0]) != len(ip):
+        return False
+
+    groups = [int(x) for x in matched.groups()]
+    if not (
+        0 <= groups[0] <= 255
+        and 0 <= groups[1] <= 255
+        and 0 <= groups[2] <= 255
+        and 0 <= groups[3] <= 255
+    ):
+        return False
+    return True
+
+# Notes to the software optimizers who are so diligent to notice that there is indeed a
+# code duplication in is_valid_ip and is_valid_ip_mask. This is intentional because
+# I like having two different functions. It is nicer.
 def is_valid_ip_mask(ip_mask: str) -> bool:
     """
     Assume that ip_mask is stripped.
