@@ -1,4 +1,5 @@
 import logging
+import sys
 import arp_poisoning
 import discover
 from utils import print_discovered_devices, setup_logging
@@ -7,17 +8,33 @@ TASKS = {"discover": 0, "arp_poisoning": 1}
 
 
 def user_agreement() -> bool:
-    print(
-        "\n!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n"
-        "YOU HAVE SELECTED A MALICIOUS OPERATION.\n"
-        "PLEASE CONFIRM THAT YOU UNDERSTAND THE CONSEQUENCES FOR DOING SO.\n"
-        "YOU CONFIRM THAT YOU TAKE FULL RESPONSIBILITY FOR YOUR ACTIONS.\n"
-        "THE AUTHOR OF THE TOOL CANNOT BE HELD LIABLE FOR ITS USE.\n"
-        "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n"
-    )
-    print("To confirm your choice type: YES")
-    confirmation = input("> ")
-    return confirmation == "YES"
+    print("""
+
+
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+                         SECURITY WARNING
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+You are about to execute a potentially malicious operation.
+
+Before proceeding, please acknowledge the following:
+
+  [1] You understand the potential consequences of this operation.
+  [2] You have explicit authorization to perform this operation.
+  [3] You accept full responsibility for your actions.
+  [4] You understand that unauthorized use may violate applicable laws.
+
+The author of this tool assumes no responsibility for misuse
+or damages resulting from its operation.
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+""")
+
+    confirmation = input('Type "I ACCEPT" to proceed: ').strip()
+    return confirmation == "I ACCEPT"
 
 
 if __name__ == "__main__":
@@ -31,14 +48,18 @@ if __name__ == "__main__":
 
     match task_id:
         case 0:
-            devices = discover.discover_devices()
+            if not user_agreement():
+                print("Unsuccessful confirmation. Exiting...")
+                sys.exit(0)
 
+            devices = discover.discover_devices()
             print("\nDiscovered devices:")
             print_discovered_devices(devices)
         case 1:
-            if user_agreement():
-                arp_poisoning.arp_attack()
-            else:
+            if not user_agreement():
                 print("Unsuccessful confirmation. Exiting...")
+                sys.exit(0)
+            arp_poisoning.arp_attack()
+
         case _:
             print("Not a valid task :(")
