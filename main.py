@@ -8,11 +8,11 @@ TASKS = {"discover": 0, "arp_poisoning": 1}
 
 def user_agreement() -> bool:
     print(
-        "\n!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"
+        "\n!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n"
         "YOU HAVE SELECTED A MALICIOUS OPERATION.\n"
         "PLEASE CONFIRM THAT YOU UNDERSTAND THE CONSEQUENCES FOR DOING SO.\n"
         "YOU CONFIRM THAT YOU TAKE FULL RESPONSIBILITY FOR YOUR ACTIONS.\n"
-        "THE AUTHOR OF THE TOOL CANNOT BE HELD LIABLE FOR ITS USE."
+        "THE AUTHOR OF THE TOOL CANNOT BE HELD LIABLE FOR ITS USE.\n"
         "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n"
     )
     print("To confirm your choice type: YES")
@@ -25,10 +25,7 @@ if __name__ == "__main__":
     logger = logging.getLogger(__name__)
 
     logger.info("Starting tool")
-    print(
-        "WARNING: The tool does NOT validate every single input for now so please be gentle ;D"
-    )
-    task = input("What to do (discover, arp_poisoning): ")
+    task = input("What to do?\n\tdiscover, arp_poisoning\n> ")
     logger.info(f"User choice: {task}")
     task_id = TASKS.get(task, None)
 
