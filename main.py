@@ -1,37 +1,65 @@
 import logging
+import sys
 import arp_poisoning
 import discover
-from utils import setup_logging
+from utils import print_discovered_devices, setup_logging
 
 TASKS = {"discover": 0, "arp_poisoning": 1}
+
+
+def user_agreement() -> bool:
+    print("""
+
+
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+                         SECURITY WARNING
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+You are about to execute a potentially malicious operation.
+
+Before proceeding, please acknowledge the following:
+
+  [1] You understand the potential consequences of this operation.
+  [2] You have explicit authorization to perform this operation.
+  [3] You accept full responsibility for your actions.
+  [4] You understand that unauthorized use may violate applicable laws.
+
+The author of this tool assumes no responsibility for misuse
+or damages resulting from its operation.
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+""")
+
+    confirmation = input('Type "I ACCEPT" to proceed: ').strip()
+    return confirmation == "I ACCEPT"
+
 
 if __name__ == "__main__":
     setup_logging()
     logger = logging.getLogger(__name__)
 
     logger.info("Starting tool")
-    print("WARNING: The tool does NOT validate every single input for now so please be gentle ;D")
-    task = input("What to do (discover, arp_poisoning): ")
+    task = input("What to do?\n\tdiscover, arp_poisoning\n> ")
     logger.info(f"User choice: {task}")
     task_id = TASKS.get(task, None)
 
     match task_id:
         case 0:
-            network = input(
-                "Which network should be scanned?\n"
-                "Provide an IP address with its subnet mask.\n"
-                "The host portion of the IP address will be ignored.\n"
-                "Example: 192.168.178.115/24\n"
-                "> "
-            )
-            logger.info(f"Discovering network {network}")
-            devices = discover.discover_devices(network)
-            logger.info("Finished network discovery")
+            if not user_agreement():
+                print("Unsuccessful confirmation. Exiting...")
+                sys.exit(0)
 
+            devices = discover.discover_devices()
             print("\nDiscovered devices:")
-            for i, device in enumerate(devices):
-                print(f"Dev {i}:\n\tIP: {device['IP']}\n\tMAC: {device['MAC']}")
+            print_discovered_devices(devices)
         case 1:
+            if not user_agreement():
+                print("Unsuccessful confirmation. Exiting...")
+                sys.exit(0)
             arp_poisoning.arp_attack()
+
         case _:
             print("Not a valid task :(")
