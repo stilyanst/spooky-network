@@ -2,9 +2,10 @@ import logging
 import sys
 import arp_poisoning
 import discover
-from utils import print_discovered_devices, setup_logging
+from utils import print_discovered_devices, setup_logging, get_apr_poisoning_config
+import dns_spoofing
 
-TASKS = {"discover": 0, "arp_poisoning": 1}
+TASKS = {"discover": 0, "arp_poisoning": 1, "dns_spoofing": 2}
 
 
 def user_agreement() -> bool:
@@ -59,7 +60,28 @@ if __name__ == "__main__":
             if not user_agreement():
                 print("Unsuccessful confirmation. Exiting...")
                 sys.exit(0)
-            arp_poisoning.arp_attack()
 
+            devices = discover.discover_devices()
+            print_discovered_devices(devices)
+
+            arp_conf = get_apr_poisoning_config(devices)
+            arp_poisoning.arp_attack(arp_conf)
+
+        case 2:
+            if not user_agreement():
+                print("Unsuccessful confirmation. Exiting...")
+                sys.exit(0)
+
+            devices = discover.discover_devices()
+            print_discovered_devices(devices)
+
+            arp_conf = get_apr_poisoning_config(devices)
+
+            dns_conf = {
+                "arp_conf": arp_conf,
+                "ip_to_redirect_to": input("What IP to redirect to?\n> "),
+                "victim_IP": input("What is the victim IP?\n> "),
+            }
+            dns_spoofing.dns_spoofing(dns_conf)
         case _:
             print("Not a valid task :(")

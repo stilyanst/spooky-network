@@ -1,4 +1,5 @@
 import logging
+from scapy.all import *
 import re
 import sys
 import time
@@ -40,6 +41,7 @@ def is_valid_ip(ip: str) -> bool:
         return False
     return True
 
+
 # Notes to the software optimizers who are so diligent to notice that there is indeed a
 # code duplication in is_valid_ip and is_valid_ip_mask. This is intentional because
 # I like having two different functions. It is nicer.
@@ -76,3 +78,99 @@ def is_valid_ip_mask(ip_mask: str) -> bool:
 def print_discovered_devices(devices: list[dict[str, str]]) -> None:
     for i, device in enumerate(devices):
         print(f"Dev {i}:\n\tIP: {device['IP']}\n\tMAC: {device['MAC']}")
+
+
+def get_apr_poisoning_config(devices):
+    logger = logging.getLogger(__name__)
+
+    while True:
+        target_nums_input: str = input(
+            "Which devices to target?\n\tcomma separated; no spaces; e.g. 0,3,4\n> "
+        )
+        try:
+            target_nums: list[int] = list(map(int, target_nums_input.split(",")))
+        # TODO: Use the actual Exception that int would throw
+        except Exception:
+            print("Invalid targets.")
+            logger.exception(f"User provided invalid targets: {target_nums_input}")
+            continue
+        if len(target_nums) == 0:
+            print("No target selected.")
+            logger.warning(f"User provided invalid targets: {target_nums_input}")
+            continue
+
+        flag = True
+        for target_num in target_nums:
+            if not 0 <= target_num <= (len(devices) - 1):
+                flag = False
+                break
+        if not flag:
+            print("One or more of the specified devices does not exist")
+            logger.warning("User specified one or more devices that do not exist")
+            continue
+
+        logger.info(f"User chose targets: {target_nums}.")
+        break
+
+    # Get the MACs of the targets
+    victim_MAC: list[str] = []
+    for target_num in target_nums:
+        if 0 <= target_num <= len(devices) - 1:
+            victim_MAC.append(devices[target_num]["MAC"])
+
+    # Get the IP address that the user wants to impersonate
+    while True:
+        who_i_pretend_to_be_IP = input("Who do you pretend to be (IP)?\n> ")
+        if not is_valid_ip(who_i_pretend_to_be_IP):
+            print("Invalid IP.")
+            logger.warning(
+                f"User provided invalid IP for who_i_pretend_to_be_IP: {who_i_pretend_to_be_IP}"
+            )
+            continue
+        break
+
+    # Get the delay between rounds
+    while True:
+        try:
+            transmission_delay = int(
+                input("Transmission delay between rounds\n\tseconds; int value\n> ")
+            )
+        except Exception as e:
+            print("Invalid delay.")
+            logger.exception(f"User provided invalid transmission delay")
+            continue
+        if transmission_delay <= 0:
+            print("Invalid delay.")
+            logger.warning(
+                f"User provided invalid transmission delay: {transmission_delay}"
+            )
+            continue
+        break
+
+    # Get the number of transmission rounds
+    while True:
+        try:
+            num_rounds = int(
+                input("How many rounds?\n\t-1 if you want to poison indefinitely.\n> ")
+            )
+        except Exception as e:
+            print("Invalid number of rounds.")
+            logger.exception("User provided invalid number of rounds")
+            continue
+        if num_rounds < 0 and num_rounds != -1:
+            print("Invalid number of rounds. Must be int >= 0")
+            logger.warning("User provided invalid number of rounds")
+            continue
+        break
+
+    # Use the MAC of the interface scapy will actually transmit on not the
+    # host's hardware MAC (getnode() from sockets returns an int for the wrong interface)
+    my_MAC = get_if_hwaddr(conf.iface)
+
+    return {
+        "victim_MAC": victim_MAC,
+        "who_i_pretend_to_be_IP": who_i_pretend_to_be_IP,
+        "my_MAC": my_MAC,
+        "num_rounds": num_rounds,
+        "transmission_delay": transmission_delay,
+    }
