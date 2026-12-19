@@ -1,9 +1,10 @@
 import logging
 import sys
+
 import arp_poisoning
 import discover
-from utils import print_discovered_devices, setup_logging, get_apr_poisoning_config
 import dns_spoofing
+from utils import get_apr_poisoning_config, get_dns_spoofing_config, print_discovered_devices, setup_logging
 
 TASKS = {"discover": 0, "arp_poisoning": 1, "dns_spoofing": 2}
 
@@ -32,6 +33,9 @@ The author of this tool assumes no responsibility for misuse
 or damages resulting from its operation.
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+
+
 """)
 
     confirmation = input('Type "I ACCEPT" to proceed: ').strip()
@@ -75,13 +79,8 @@ if __name__ == "__main__":
             devices = discover.discover_devices()
             print_discovered_devices(devices)
 
-            arp_conf = get_apr_poisoning_config(devices)
+            dns_conf = get_dns_spoofing_config(devices)
 
-            dns_conf = {
-                "arp_conf": arp_conf,
-                "ip_to_redirect_to": input("What IP to redirect to?\n> "),
-                "victim_IP": input("What is the victim IP?\n> "),
-            }
             dns_spoofing.dns_spoofing(dns_conf)
         case _:
             print("Not a valid task :(")
