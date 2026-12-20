@@ -178,6 +178,11 @@ def get_apr_poisoning_config(devices):
     }
 
 
+def is_valid_domain(domain: str) -> bool:
+    pattern = r"^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$"
+    return bool(re.fullmatch(pattern, domain))
+
+
 # Note, for now it supports only single target DNS spoofing
 def get_dns_spoofing_config(devices) -> dict:
     logger = logging.getLogger(__name__)
@@ -203,7 +208,7 @@ def get_dns_spoofing_config(devices) -> dict:
     # Get the MAC of the target
     victim_MAC: str = ""
     if 0 <= target_num <= len(devices) - 1:
-        victim_MAC = devices[target_num]["MAC"] 
+        victim_MAC = devices[target_num]["MAC"]
 
     # Get the IP address that the user wants to impersonate
     # It is important to determine if DNS server is in LAN. If it isnt then i need to
@@ -254,14 +259,38 @@ def get_dns_spoofing_config(devices) -> dict:
     victim_IP: str = devices[target_num]["IP"]
 
     while True:
-        ip_to_redirect_to: str = input("To which IP to redirect the victim?\n\tno mask.\n> ")
+        ip_to_redirect_to: str = input(
+            "To which IP to redirect the victim?\n\tno mask.\n> "
+        )
         if not is_valid_ip(ip_to_redirect_to):
             print("Invalid IP.")
             logger.warning(
-                    f"User provided invalid IP for ip_to_redirect_to: {ip_to_redirect_to}"
-                    )
+                f"User provided invalid IP for ip_to_redirect_to: {ip_to_redirect_to}"
+            )
             continue
         break
+
+    while True:
+        spoof_list_input: str = input(
+            f"Which domains to redirect to target IP ({ip_to_redirect_to})?"
+            "\n\tcomma-separated; no spaces"
+            "\n> "
+        )
+        spoof_list: list[str] = spoof_list_input.split(",")
+        if len(spoof_list) == 0:
+            print("Invalid spoof list")
+            logger.warning(f"User provided invalid spoof list: {spoof_list_input}")
+            continue
+        all_valid_domains = True
+        for domain in spoof_list:
+            if not is_valid_domain(domain):
+                all_valid_domains = False
+                print(f"{domain} is not a valid domain")
+                break
+        if not all_valid_domains:
+            continue
+        break
+            
 
     return {
         "arp_conf": {
@@ -275,7 +304,8 @@ def get_dns_spoofing_config(devices) -> dict:
         # This will be used later when i implement out-of-LAN DNS server
         # TODO: When i implement out-of-LAN DNS server change it according to the type.
         "is_DNS_in_LAN": True,
-        "ip_to_redirect_to": ip_to_redirect_to
+        "ip_to_redirect_to": ip_to_redirect_to,
+        "spoof_list": spoof_list,
     }
 
 
