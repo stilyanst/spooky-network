@@ -273,6 +273,7 @@ def get_dns_spoofing_config(devices) -> dict:
         },
         "victim_IP": victim_IP,
         # This will be used later when i implement out-of-LAN DNS server
+        # TODO: When i implement out-of-LAN DNS server change it according to the type.
         "is_DNS_in_LAN": True,
         "ip_to_redirect_to": ip_to_redirect_to
     }
