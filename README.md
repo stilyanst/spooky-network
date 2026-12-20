@@ -17,7 +17,7 @@ of the project so far. Please reference the corresponding section of more info.
 
 DNS Spoofing:
 ### In-LAN DNS server
-```meraid
+```mermaid
 sequenceDiagram
     participant V as Victim
     participant A as Attacker (MitM)
@@ -27,9 +27,9 @@ sequenceDiagram
     A->>A: Inspect packet
 
     alt DNS request matches spoofing rules
-        A-->>V: Spoofed DNS response\n(impersonating in-LAN DNS server)
+        A-->>V: Spoofed DNS response (impersonate DNS server)
     else Does not match spoofing rules
-        A->>D: Forward original packet\n(source IP = Victim)
+        A->>D: Forward original packet (source IP = Victim)
         D-->>V: Return response directly
     end
 ```
@@ -57,9 +57,9 @@ sequenceDiagram
     A->>A: Inspect packet
 
     alt DNS request matches spoofing rules
-        A-->>V: Spoofed DNS response\n(impersonating out-LAN DNS server)
+        A-->>V: Spoofed DNS response (impersonate DNS server)
     else Does not match spoofing rules
-        A->>G: Forward packet\n(source IP = Victim)
+        A->>G: Forward packet (source IP = Victim)
         G->>D: Route packet to destination
         D-->>G: Return response
         G-->>V: Deliver response directly
