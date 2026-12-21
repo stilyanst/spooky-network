@@ -1,4 +1,3 @@
-from io import UnsupportedOperation
 import logging
 import dns.resolver
 from scapy.all import *
@@ -213,18 +212,29 @@ def get_dns_spoofing_config(devices) -> dict:
     # Get the IP address that the user wants to impersonate
     # It is important to determine if DNS server is in LAN. If it isnt then i need to
     # impersonate the gateway and forward trafic to it (become a proxy).
-    who_i_pretend_to_be_IP = dns.resolver.Resolver()
+    who_i_pretend_to_be_IP = str(dns.resolver.get_default_resolver().nameservers[0])
     if not is_valid_ip(who_i_pretend_to_be_IP):
         print("Invalid IP.")
         logger.warning(
             f"User provided invalid IP for who_i_pretend_to_be_IP: {who_i_pretend_to_be_IP}"
         )
-        continue
     # TODO: support DNS server out of LAN
+
+    who_i_pretend_to_be_MAC = ""
     if not is_private_IP(who_i_pretend_to_be_IP):
-        print("DNS server out of LAN")
-        logger.warning("DNS server out of LAN: NOT YET SUPPORTED")
-        raise UnsupportedOperation("DNS Server out of LAN not supported")
+        for device in devices:
+            if device["IP"].split(".")[-1] == "1":
+                who_i_pretend_to_be_MAC = device["MAC"]
+                break
+    for device in devices:
+        if device["IP"] == who_i_pretend_to_be_IP:
+            who_i_pretend_to_be_MAC = device["MAC"]
+
+
+
+        # print("DNS server out of LAN")
+        # logger.warning("DNS server out of LAN: NOT YET SUPPORTED")
+        # raise UnsupportedOperation("DNS Server out of LAN not supported")
 
     # Get the delay between rounds
     while True:
@@ -306,6 +316,9 @@ def get_dns_spoofing_config(devices) -> dict:
         "is_DNS_in_LAN": True,
         "ip_to_redirect_to": ip_to_redirect_to,
         "spoof_list": spoof_list,
+        "who_i_pretend_to_be_IP": who_i_pretend_to_be_IP,
+        "victim_MAC": victim_MAC,
+        "who_i_pretend_to_be_MAC": who_i_pretend_to_be_MAC,
     }
 
 
