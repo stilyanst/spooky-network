@@ -340,6 +340,7 @@ def get_dns_spoofing_config(devices) -> dict:
         "who_i_pretend_to_be_IP": who_i_pretend_to_be_IP,
         "victim_MAC": victim_MAC,
         "who_i_pretend_to_be_MAC": who_i_pretend_to_be_MAC,
+        "my_MAC": my_MAC,
     }
 
 
