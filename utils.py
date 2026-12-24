@@ -1,7 +1,9 @@
+# TODO: Split this file because it is kind of long
 import logging
 import dns.resolver
 from scapy.all import *
 import re
+import subprocess
 import sys
 import time
 
@@ -209,28 +211,49 @@ def get_dns_spoofing_config(devices) -> dict:
     if 0 <= target_num <= len(devices) - 1:
         victim_MAC = devices[target_num]["MAC"]
 
-    # Get the IP address that the user wants to impersonate
-    # It is important to determine if DNS server is in LAN. If it isnt then i need to
-    # impersonate the gateway and forward trafic to it (become a proxy).
-    who_i_pretend_to_be_IP = str(dns.resolver.get_default_resolver().nameservers[0])
-    if not is_valid_ip(who_i_pretend_to_be_IP):
-        print("Invalid IP.")
-        logger.warning(
-            f"User provided invalid IP for who_i_pretend_to_be_IP: {who_i_pretend_to_be_IP}"
-        )
+    # Get the victim's DNS server IP (the IP address that the user wants to impersonate).
+    # Leave it blank to auto detect under the assumption that the DHCP gave the victim the
+    # same DNS server as me (same LAN so same DHCP scope). It is important to determine
+    # if DNS server is in LAN.
+
+    # If it isnt then i need to impersonate the gateway and forward trafic to it (become a proxy).
+    while True:
+        who_i_pretend_to_be_IP = input(
+            "What is the victim's DNS server IP?\n\tblank to auto-detect (assume shared via DHCP).\n> "
+        ).strip()
+        if who_i_pretend_to_be_IP == "":
+            # Use subprocess to use a linux command to get the actual ip when possible
+            # that was assigned by the DHCP
+            who_i_pretend_to_be_IP = get_upstream_dns_server()
+            if who_i_pretend_to_be_IP is None:
+                print("Could not auto detect the DNS server. Please enter it manually.")
+                logger.warning("Could not auto-detect the DNS server")
+                continue
+            logger.info(
+                f"Auto-detected DNS server (assumed shared via DHCP): {who_i_pretend_to_be_IP}"
+            )
+        if not is_valid_ip(who_i_pretend_to_be_IP):
+            print("Invalid IP.")
+            logger.warning(
+                f"User provided invalid IP for who_i_pretend_to_be_IP: {who_i_pretend_to_be_IP}"
+            )
+            continue
+        break
     # TODO: support DNS server out of LAN
 
+    # If the DNS server is in LAN we impersonate it directly and need its MAC. If it is
+    # out of LAN the victim reaches it through the gateway so we impersonate the gateway
+    # and need the gateway's MAC instead.
     who_i_pretend_to_be_MAC = ""
-    if not is_private_IP(who_i_pretend_to_be_IP):
-        for device in devices:
-            if device["IP"].split(".")[-1] == "1":
-                who_i_pretend_to_be_MAC = device["MAC"]
-                break
+    if is_ip_in_lan(who_i_pretend_to_be_IP):
+        mac_target_IP = who_i_pretend_to_be_IP
+    else:
+        # The gateway used to reach the out-of-LAN DNS server.
+        _, _, mac_target_IP = conf.route.route(who_i_pretend_to_be_IP)
     for device in devices:
-        if device["IP"] == who_i_pretend_to_be_IP:
+        if device["IP"] == mac_target_IP:
             who_i_pretend_to_be_MAC = device["MAC"]
-
-
+            break
 
         # print("DNS server out of LAN")
         # logger.warning("DNS server out of LAN: NOT YET SUPPORTED")
@@ -300,7 +323,6 @@ def get_dns_spoofing_config(devices) -> dict:
         if not all_valid_domains:
             continue
         break
-            
 
     return {
         "arp_conf": {
@@ -312,8 +334,7 @@ def get_dns_spoofing_config(devices) -> dict:
         },
         "victim_IP": victim_IP,
         # This will be used later when i implement out-of-LAN DNS server
-        # TODO: When i implement out-of-LAN DNS server change it according to the type.
-        "is_DNS_in_LAN": True,
+        "is_DNS_in_LAN": is_ip_in_lan(who_i_pretend_to_be_IP),
         "ip_to_redirect_to": ip_to_redirect_to,
         "spoof_list": spoof_list,
         "who_i_pretend_to_be_IP": who_i_pretend_to_be_IP,
@@ -326,3 +347,42 @@ def is_private_IP(ip: str) -> bool:
     a, b, _, _ = map(int, ip.split("."))
 
     return a == 10 or (a == 172 and 16 <= b <= 31) or (a == 192 and b == 168)
+
+
+def get_upstream_dns_server() -> str | None:
+    """
+    Try to discovery of the real upstream DNS server (the one DHCP most likely gave
+    us too), skipping the local stub resolver such as systemd-resolved's 127.0.0.53.
+    Returns None if nothing usable is found.
+    """
+    logger = logging.getLogger(__name__)
+
+    # systemd-resolved hides the real upstream behind the 127.0.0.53 stub, so ask it
+    # directly instead of trusting /etc/resolv.conf.
+    try:
+        output = subprocess.run(
+            ["resolvectl", "dns"], capture_output=True, text=True, check=True
+        ).stdout
+        for token in output.split():
+            if is_valid_ip(token) and not token.startswith("127."):
+                return token
+    except Exception:
+        logger.exception("Could not query resolvectl for the upstream DNS server")
+
+    # Fall back to /etc/resolv.conf but drop loopback stubs.
+    for nameserver in dns.resolver.get_default_resolver().nameservers:
+        nameserver = str(nameserver)
+        if is_valid_ip(nameserver) and not nameserver.startswith("127."):
+            return nameserver
+
+    return None
+
+
+def is_ip_in_lan(ip: str) -> bool:
+    """
+    True if the IP is directly reachable on the local network, False if it is reached
+    through a gateway (i.e. out of LAN). Uses scapy's view of the routing table: an
+    on-link destination has no gateway ("0.0.0.0").
+    """
+    _, _, gateway = conf.route.route(ip)
+    return gateway == "0.0.0.0"
