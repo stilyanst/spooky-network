@@ -47,7 +47,7 @@ if __name__ == "__main__":
     logger = logging.getLogger(__name__)
 
     logger.info("Starting tool")
-    task = input("What to do?\n\tdiscover, arp_poisoning\n> ")
+    task = input("What to do?\n\tdiscover, arp_poisoning, dns_spoofing\n> ")
     logger.info(f"User choice: {task}")
     task_id = TASKS.get(task, None)
 

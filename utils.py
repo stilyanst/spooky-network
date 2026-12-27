@@ -245,7 +245,7 @@ def get_dns_spoofing_config(devices) -> dict:
     # out of LAN the victim reaches it through the gateway so we impersonate the gateway
     # and need the gateway's MAC instead.
     who_i_pretend_to_be_MAC = ""
-    if is_ip_in_lan(who_i_pretend_to_be_IP):
+    if is_IP_in_LAN(who_i_pretend_to_be_IP):
         mac_target_IP = who_i_pretend_to_be_IP
     else:
         # The gateway used to reach the out-of-LAN DNS server.
@@ -254,6 +254,8 @@ def get_dns_spoofing_config(devices) -> dict:
         if device["IP"] == mac_target_IP:
             who_i_pretend_to_be_MAC = device["MAC"]
             break
+    if who_i_pretend_to_be_MAC == "":
+        raise RuntimeError("who_i_pretend_to_be_MAC cannot be resolved")
 
         # print("DNS server out of LAN")
         # logger.warning("DNS server out of LAN: NOT YET SUPPORTED")
@@ -324,17 +326,22 @@ def get_dns_spoofing_config(devices) -> dict:
             continue
         break
 
+    is_in_LAN = is_IP_in_LAN(who_i_pretend_to_be_IP)
+
+    # Need to pretend to be the gateway
+    if not is_in_LAN:
+        who_i_pretend_to_be_IP = next_hop_ip(who_i_pretend_to_be_IP)
+
     return {
         "arp_conf": {
-            "victim_MAC": victim_MAC,
+            "victim_MAC": [victim_MAC],
             "who_i_pretend_to_be_IP": who_i_pretend_to_be_IP,
             "my_MAC": my_MAC,
             "num_rounds": num_rounds,
             "transmission_delay": transmission_delay,
         },
         "victim_IP": victim_IP,
-        # This will be used later when i implement out-of-LAN DNS server
-        "is_DNS_in_LAN": is_ip_in_lan(who_i_pretend_to_be_IP),
+        "is_DNS_in_LAN": is_in_LAN,
         "ip_to_redirect_to": ip_to_redirect_to,
         "spoof_list": spoof_list,
         "who_i_pretend_to_be_IP": who_i_pretend_to_be_IP,
@@ -379,7 +386,7 @@ def get_upstream_dns_server() -> str | None:
     return None
 
 
-def is_ip_in_lan(ip: str) -> bool:
+def is_IP_in_LAN(ip: str) -> bool:
     """
     True if the IP is directly reachable on the local network, False if it is reached
     through a gateway (i.e. out of LAN). Uses scapy's view of the routing table: an
@@ -387,3 +394,10 @@ def is_ip_in_lan(ip: str) -> bool:
     """
     _, _, gateway = conf.route.route(ip)
     return gateway == "0.0.0.0"
+
+
+def next_hop_ip(ip: str) -> str:
+    """The IP the host ARPs for to reach `ip`: `ip` itself if on-link,
+    otherwise the gateway."""
+    _, _, gateway = conf.route.route(ip)
+    return ip if gateway == "0.0.0.0" else gateway
