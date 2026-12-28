@@ -76,6 +76,49 @@ If the packet does not match the spoofing rules, it is forwarded towards the gat
 Therefore, the attacker does not need to interpret the application-layer contents of every packet. The tool only needs to inspect the relevant headers to classify traffic, selectively generate forged DNS responses, and leave unrelated traffic unchanged.
 
 
+### SSL Strip
+Here is how I plan to make the SSL strip work if server is inLAN:
+```mermaid
+sequenceDiagram
+    participant V as Victim
+    participant A as Attacker (Kali)
+    participant S as Local Server
+
+    A -->> V: ARP spoofing (impersonate Server)
+    A -->> S: ARP spoofing (impersonate Victim)
+
+    V ->> A: HTTP request
+    A ->> S: Forward request
+    S ->> A: HTTP response
+    A ->> V: Forward responsemermaid
+```
+Here is how I plan to make the SSL strip work if server is outLAN:
+
+```mermaid
+sequenceDiagram
+    participant V as Victim
+    participant A as Attacker (MitM)
+    participant G as Gateway
+    participant S as Server
+
+    A -->> V: ARP poisoning (impersonate Gateway)
+    A -->> G: ARP poisoning (impersonate Victim)
+
+    V ->> A: HTTP request
+    A ->> G: Forward HTTP request
+    G ->> S: Forward request
+    S ->> G: HTTPS response / redirect
+    G ->> A: HTTPS response
+    A ->> A: Maintain HTTPS connection to Server
+    A ->> V: HTTP response (downgraded)
+
+    V ->> A: HTTP data
+    A ->> A: Can inspect or modify unencrypted data
+    A ->> S: Forward data over HTTPS
+
+    
+```
+
 
 ## How to run
 > Note, the logger uses UTC time exlicitly and intentionaly. The log time may differ from your local time.
