@@ -9,12 +9,24 @@
 # Run it interactively with:
 #     docker compose run --rm attacker
 #
-# Fixed IPs (the bridge itself owns 172.30.0.1):
-#   server   172.30.0.10   # the host the attacker impersonates
-#   victim   172.30.0.20   # the host whose ARP cache we poison
-#   host-a   172.30.0.30   # filler, so discovery looks like a real net
-#   host-b   172.30.0.40   # filler
-#   attacker 172.30.0.100  # your tool
+# Fixed IPs on labnet (the bridge itself owns 172.30.0.1):
+#   server     172.30.0.10   # the host the attacker impersonates
+#   victim     172.30.0.20   # the host whose ARP cache we poison
+#   host-a     172.30.0.30   # filler, so discovery looks like a real net
+#   host-b     172.30.0.40   # filler
+#   dns-server 172.30.0.53   # in-LAN DNS server for the DNS-spoof demo
+#   attacker   172.30.0.100  # your tool
+#   gateway    172.30.0.254  # router to `wan`, for the out-of-LAN DNS demo
+#
+# A SECOND internal segment `wan` (172.31.0.0/24) is used only by the
+# out-of-LAN DNS-spoofing demo (attacks/dns.sh: ./demo dns outlan). It is also
+# `internal: true`; the `gateway` container is the ONLY thing with a foot in
+# both segments and merely routes between these two internal nets, so there is
+# still no path to your physical LAN or the internet.
+#
+# Fixed IPs on wan (the bridge itself owns 172.31.0.1):
+#   gateway      172.31.0.254  # same router, its wan-side interface
+#   upstream-dns 172.31.0.53   # the off-segment ("out of LAN") DNS server
 
 services:
   server:
@@ -54,6 +66,46 @@ services:
         ipv4_address: 172.30.0.40
     command: sleep infinity
 
+  # In-LAN DNS server for the DNS-spoofing demo (attacks/dns.sh). It serves a
+  # couple of static records (see dnsd/dnsmasq.conf); the attack impersonates
+  # this host to the victim and forges answers for the chosen domain.
+  dns-server:
+    build: ./dnsd
+    container_name: lab-dns-server
+    cap_add: [NET_ADMIN]   # lab-only: lets the host flush its own ARP cache between scenarios
+    networks:
+      labnet:
+        ipv4_address: 172.30.0.53
+
+  # --- Out-of-LAN DNS-spoofing demo (attacks/dns.sh: ./demo dns outlan) -------
+  # Dual-homed router between labnet and wan. ip_forward=1 so it relays between
+  # the two internal segments; it owns .254 on each net (.1 is Docker's own
+  # bridge address). No NAT, no default route off either segment: it only
+  # bridges these two internal nets, so the isolation guarantee still holds.
+  gateway:
+    build: ./router
+    container_name: lab-gateway
+    cap_add: [NET_ADMIN]
+    sysctls:
+      - net.ipv4.ip_forward=1   # the whole point of a router: forward between its nets
+    networks:
+      labnet:
+        ipv4_address: 172.30.0.254
+      wan:
+        ipv4_address: 172.31.0.254
+
+  # The off-segment ("out of LAN") DNS server: same tiny dnsmasq image/records
+  # as the in-LAN one, but it lives on `wan`, so the victim can only reach it
+  # THROUGH the gateway. That is exactly the case the out-of-LAN attack targets:
+  # we impersonate the gateway (next hop) instead of the DNS server itself.
+  upstream-dns:
+    build: ./dnsd
+    container_name: lab-upstream-dns
+    cap_add: [NET_ADMIN]   # lab-only: lets the demo add its return route / flush caches
+    networks:
+      wan:
+        ipv4_address: 172.31.0.53
+
   attacker:
     build:
       context: ..          # reuse the project's existing Dockerfile
@@ -63,6 +115,16 @@ services:
     cap_add:
       - NET_RAW
       - NET_ADMIN
+    sysctls:
+      # A Docker host runs with ip_forward=1 and containers inherit it. For the
+      # DNS-spoofing scenario that silently defeats the attack: the intercepted
+      # query frames are addressed to our MAC but carry the DNS server's IP, so
+      # the kernel would transparently relay them to the real server, whose
+      # genuine answer then beats our forged one. Turn it off so the tool's own
+      # selective forwarding (scapy sendp, raw layer-2, unaffected by this) is
+      # the only path off the attacker. Harmless to the ARP scenarios, which do
+      # not rely on forwarding.
+      - net.ipv4.ip_forward=0
     stdin_open: true
     tty: true
     networks:
@@ -79,3 +141,13 @@ networks:
     ipam:
       config:
         - subnet: 172.30.0.0/24
+
+  # The victim's "upstream" segment for the out-of-LAN demo. Also internal:
+  # reachable only via the gateway container, never off the host.
+  wan:
+    name: wan
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.31.0.0/24

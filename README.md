@@ -109,6 +109,10 @@ cd lab
 ./demo arp single   # poison one target
 ./demo arp many     # poison several targets at once
 ./demo arp down     # clean up
+
+./demo dns inlan    # hijack a domain by impersonating an in-LAN DNS server
+./demo dns outlan   # same, but the DNS server is off-segment: impersonate the gateway and forward
+./demo dns down     # clean up
 ```
 
 See lab/README.md for the network layout, the interactive walkthrough, and how
